@@ -8,7 +8,7 @@ jobs:
   static-validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate marketplace.json schema
         run: |
           python3 - <<'PY'
@@ -32,7 +32,7 @@ jobs:
       matrix:
         plugin: [deploy-checklist, pr-review-rules, security-scan]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Claude Code CLI (native, stable channel)
         run: |
           curl -fsSL https://claude.ai/install.sh | bash -s stable
