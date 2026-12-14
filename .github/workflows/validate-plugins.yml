@@ -19,6 +19,10 @@ jobs:
               assert re.match(r'^\d+\.\d+\.\d+$', p['version']), p
               for k in ('name', 'source', 'description', 'version'):
                   assert k in p, k
+              if p['source'].startswith('./'):
+                  pj = json.load(open(p['source'] + '/.claude-plugin/plugin.json'))
+                  assert pj['name'] == p['name'], ('name mismatch', p['name'], pj['name'])
+                  assert pj['version'] == p['version'], ('version mismatch', p['name'], p['version'], pj['version'])
           print('OK', len(m['plugins']), 'plugins')
           PY
   plugin-validate:
