@@ -1,7 +1,7 @@
 name: release-notes
 on:
   push:
-    tags: ['v*']
+    tags: ['*--v*']   # <plugin>--v<version>, created by `claude plugin tag`
 
 jobs:
   validate:
@@ -32,6 +32,31 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+      - name: Parse plugin and version from tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          PLUGIN="${TAG%--v*}"
+          VERSION="${TAG##*--v}"
+          MANIFEST="plugins/$PLUGIN/.claude-plugin/plugin.json"
+          if [[ ! -f "$MANIFEST" ]]; then
+            echo "::error::tag $TAG does not match a plugin under plugins/"
+            exit 1
+          fi
+          if [[ "$(jq -r .version "$MANIFEST")" != "$VERSION" ]]; then
+            echo "::error::$MANIFEST version does not match tag $TAG"
+            exit 1
+          fi
+          PREV_TAG=$(git tag --list "$PLUGIN--v*" --sort=-v:refname | grep -vx "$TAG" | head -n1 || true)
+          RANGE="${PREV_TAG:+$PREV_TAG..}$TAG"
+          {
+            echo "PLUGIN=$PLUGIN"
+            echo "VERSION=$VERSION"
+            echo "PREV_TAG=${PREV_TAG:-none}"
+            echo "RANGE=$RANGE"
+          } >> "$GITHUB_ENV"
+          echo "plugin=$PLUGIN version=$VERSION range=$RANGE"
+
       - name: Create release-notes branch
         env:
           TAG: ${{ github.ref_name }}
@@ -43,8 +68,18 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TAG: ${{ github.ref_name }}
         run: |
-          RESPONSE=$(claude -p "$(cat .github/prompts/generate-release-notes.md)" \
-            --allowed-tools "Bash(git log *)" "Read(docs/**)" "Edit(docs/**)" \
+          PROMPT="$(cat .github/prompts/generate-release-notes.md)
+
+          ## This release
+
+          - Plugin: $PLUGIN
+          - Version: $VERSION
+          - Tag: $TAG
+          - Previous tag of this plugin: $PREV_TAG
+          - Commit range: $RANGE"
+
+          RESPONSE=$(claude -p "$PROMPT" \
+            --allowed-tools "Bash(git log *)" "Read(CHANGELOG.md)" "Edit(CHANGELOG.md)" \
             --model haiku \
             --max-turns 6 \
             --output-format json \
@@ -79,12 +114,12 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          git diff -- docs/CHANGELOG.md > /tmp/changelog.patch
+          git diff -- CHANGELOG.md > /tmp/changelog.patch
           if [[ ! -s /tmp/changelog.patch ]]; then
             echo "::error::agent produced no changelog diff"
             exit 1
           fi
-          git add docs/CHANGELOG.md
+          git add CHANGELOG.md
           git commit -m "chore: changelog for $TAG"
           git push -u origin "release-notes/$TAG"
 
