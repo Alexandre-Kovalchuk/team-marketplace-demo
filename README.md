@@ -49,3 +49,5 @@ claude plugin tag ./plugins/<plugin> --push
 2. Use conventional-commit prefixes (`feat:`, `fix:`, ...); the release pipeline turns them into the [CHANGELOG.md](./CHANGELOG.md) entry.
 3. CI validates every plugin on every PR via `.github/workflows/validate-plugins.yml`.
 4. Get the named maintainer-approver of the affected plugin to review: `deploy-checklist` and `pr-review-rules` → @platform-team, `security-scan` → @acme/security-team.
+
+Test push 2026-12-22
